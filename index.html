@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SpendGuard Terminal — Quản lý Chi tiêu & Chống Vung tay</title>
+  <style>
+    /* =========================================================
+       DESIGN TOKENS & RESET (Dark Terminal Aesthetic)
+    ========================================================= */
+    :root {
+      --bg-outer: #06090d;
+      --bg-base: #0b0f14;
+      --bg-card: #131a22;
+      --bg-card-hover: #18222d;
+      --bg-input: #0d131a;
+      --border: #233040;
+      --border-light: #2d3e52;
+
+      --text-primary: #e6edf3;
+      --text-secondary: #8b9bb4;
+      --text-muted: #5c6e85;
+
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --rose: #ef4444;
+      --rose-dim: rgba(239, 68, 68, 0.14);
+      --cyan: #06b6d4;
+      --cyan-dim: rgba(6, 182, 212, 0.14);
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+
+      --nav-height: 68px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background-color: var(--bg-outer);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Mobile-first App Shell */
+    .app-shell {
+      width: 100%;
+      max-width: 520px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background-color: var(--bg-base);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: calc(var(--nav-height) + 20px);
+    }
+
+    @media (min-width: 540px) {
+      body {
+        padding: 16px 0;
+      }
+      .app-shell {
+        min-height: calc(100vh - 32px);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.08), 0 24px 60px rgba(0, 0, 0, 0.65);
+        overflow: hidden;
+      }
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================
+       HEADER
+    ========================================================= */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 15, 20, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(6, 182, 212, 0.2));
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--emerald);
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .brand-text p {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .streak-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--emerald-dim);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--emerald);
+      padding: 5px 9px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:active {
+      background: var(--bg-card-hover);
+      color: var(--text-primary);
+      border-color: var(--border-light);
+    }
+
+    /* =========================================================
+       MAIN CONTENT & TABS
+    ========================================================= */
+    .main-content {
+      padding: 16px;
+      flex: 1;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* =========================================================
+       TAB 1: DASHBOARD (HÔM NAY)
+    ========================================================= */
+    .hero-card {
+      background: linear-gradient(160deg, #131c26 0%, #0f151d 100%);
+      border: 1px solid var(--border-light);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--hero-accent, var(--emerald));
+      transition: background 0.3s ease;
+    }
+
+    .hero-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .hero-amount {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+      transition: color 0.25s ease;
+    }
+
+    .hero-amount.safe { color: var(--emerald); }
+    .hero-amount.warn { color: var(--amber); }
+    .hero-amount.danger { color: var(--rose); }
+
+    .progress-track {
+      width: 100%;
+      height: 9px;
+      background: #0a0e14;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: var(--radius-pill);
+      transition: width 0.35s ease, background-color 0.25s ease;
+    }
+
+    .hero-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .hero-meta strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .mini-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+
+    .mini-card-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mini-card-value {
+      font-size: 18px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .cta-primary {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: var(--radius-md);
+      border: none;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #04130d;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.25);
+      transition: transform 0.12s ease, box-shadow 0.2s ease;
+      margin-bottom: 16px;
+    }
+
+    .cta-primary:active {
+      transform: scale(0.98);
+    }
+
+    /* Transaction List */
+    .tx-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tx-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .tx-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .tx-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .tx-info {
+      min-width: 0;
+    }
+
+    .tx-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tx-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-need {
+      background: var(--emerald-dim);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .badge-want {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .tx-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .tx-amount {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .btn-del {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-del:hover {
+      color: var(--rose);
+      background: var(--rose-dim);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* =========================================================
+       TAB 2: HŨ 48H & HEATMAP
+    ========================================================= */
+    .saved-banner {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(6, 182, 212, 0.1));
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .saved-banner-label {
+      font-size: 12px;
+      color: var(--emerald);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .saved-banner-amount {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    .saved-banner-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 11px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-field:focus {
+      border-color: var(--cyan);
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .seg-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .seg-btn {
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .seg-btn.active {
+      background: var(--cyan-dim);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(6, 182, 212, 0.45);
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.98);
+    }
+
+    /* Freeze Item Card */
+    .freeze-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+
+    .freeze-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .freeze-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .freeze-price {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--amber);
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .freeze-timer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .freeze-countdown {
+      font-family: var(--font-mono);
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .freeze-countdown.unlocked {
+      color: var(--emerald);
+    }
+
+    .freeze-actions {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-resist {
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      background: var(--emerald-dim);
+      color: var(--emerald);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn-buy {
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: var(--rose-dim);
+      color: var(--rose);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Heatmap */
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin: 12px 0;
+    }
+
+    .heat-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: rgba(255, 255, 255, 0.45);
+      transition: transform 0.12s ease;
+    }
+
+    .heat-cell:hover {
+      transform: scale(1.08);
+      z-index: 2;
+    }
+
+    .heat-cell.today {
+      outline: 2px solid var(--cyan);
+      outline-offset: 1px;
+    }
+
+    .heat-cell.status-green {
+      background: var(--emerald);
+      color: #032217;
+      font-weight: 700;
+    }
+
+    .heat-cell.status-amber {
+      background: var(--amber);
+      color: #291802;
+      font-weight: 700;
+    }
+
+    .heat-cell.status-red {
+      background: var(--rose);
+      color: #2b0707;
+      font-weight: 700;
+    }
+
+    .heatmap-tooltip {
+      background: var(--bg-input);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .heatmap-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .btn-nospend {
+      width: 100%;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.07);
+      color: var(--emerald);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* =========================================================
+       TAB 3: SOI LỖ HỔNG (ANALYTICS)
+    ========================================================= */
+    .stacked-bar {
+      width: 100%;
+      height: 16px;
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      display: flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      margin: 10px 0;
+    }
+
+    .bar-need {
+      background: var(--emerald);
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+
+    .bar-want {
+      background: var(--amber);
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+
+    .ratio-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      gap: 8px;
+    }
+
+    .reality-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .reality-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      text-align: center;
+    }
+
+    .reality-num {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--amber);
+    }
+
+    .reality-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .cat-bar-item {
+      margin-bottom: 12px;
+    }
+
+    .cat-bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .insight-box {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: var(--radius-md);
+      padding: 13px;
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    .insight-box strong {
+      color: var(--rose);
+    }
+
+    /* =========================================================
+       BOTTOM NAVIGATION
+    ========================================================= */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 520px;
+      height: var(--nav-height);
+      background: rgba(15, 21, 28, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      z-index: 40;
+    }
+
+    @media (min-width: 540px) {
+      .bottom-nav {
+        bottom: 16px;
+        border-radius: 0 0 22px 22px;
+        border-left: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+
+    .nav-btn.active {
+      color: var(--emerald);
+    }
+
+    /* =========================================================
+       MODALS
+    ========================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 10, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 60;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @media (min-width: 540px) {
+      .modal-backdrop {
+        align-items: center;
+      }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px 24px;
+      animation: slideUp 0.2s ease;
+    }
+
+    @media (min-width: 540px) {
+      .modal-sheet {
+        border-radius: 18px;
+      }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .amount-input-wrap {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .amount-big {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--emerald);
+    }
+
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .chip-btn {
+      padding: 8px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip-btn:active {
+      background: var(--bg-card-hover);
+      border-color: var(--cyan);
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .cat-btn {
+      padding: 10px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+
+    .cat-btn.active {
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
+      color: var(--text-primary);
+    }
+
+    .type-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .type-btn {
+      padding: 11px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .type-btn.active-need {
+      background: var(--emerald-dim);
+      border-color: var(--emerald);
+      color: var(--emerald);
+    }
+
+    .type-btn.active-want {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .meal-preview {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--cyan);
+      margin-bottom: 12px;
+      min-height: 18px;
+    }
+
+    /* Toast & Confetti */
+    .toast-wrap {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      width: calc(100% - 32px);
+      max-width: 460px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toast {
+      pointer-events: auto;
+      background: #182330;
+      border: 1px solid var(--border-light);
+      color: var(--text-primary);
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      animation: fadeIn 0.2s ease;
+    }
+
+    .toast-undo {
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border: 1px solid rgba(6, 182, 212, 0.4);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .confetti-piece {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 17 10 11 4 5"></polyline>
+            <line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>SpendGuard</h1>
+          <p>v1.0 // anti-impulse</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="streak-badge" id="headerStreak" title="Chuỗi ngày kỷ luật xanh">
+          🔥 <span>0</span>d
+        </div>
+        <button class="icon-btn" id="btnOpenBackup" title="Xuất / Nhập JSON" aria-label="Sao lưu dữ liệu">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btnOpenSettings" title="Cấu hình ngân sách" aria-label="Cấu hình ngân sách">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+      <!-- ==================== TAB 1: HÔM NAY ==================== -->
+      <section class="tab-panel active" id="tab-today">
+        <div class="card hero-card" id="heroCard">
+          <div class="hero-label">
+            <span>HÔM NAY CÒN ĐƯỢC TIÊU</span>
+            <span class="mono" id="todayDateLabel"></span>
+          </div>
+          <div class="hero-amount mono safe" id="remainingTodayDisplay">0đ</div>
+          <div class="progress-track">
+            <div class="progress-fill" id="todayProgressBar" style="width: 0%;"></div>
+          </div>
+          <div class="hero-meta">
+            <span>Hạn mức động: <strong id="dynamicLimitDisplay">0đ</strong></span>
+            <span>Chuẩn ngày: <strong id="baseLimitDisplay">0đ</strong></span>
+          </div>
+        </div>
+
+        <div class="mini-grid">
+          <div class="mini-card">
+            <div class="mini-card-label">Đã tiêu hôm nay</div>
+            <div class="mini-card-value" id="spentTodayDisplay" style="color: var(--text-primary);">0đ</div>
+          </div>
+          <div class="mini-card">
+            <div class="mini-card-label">Tiền đã cứu được</div>
+            <div class="mini-card-value" id="miniSavedDisplay" style="color: var(--emerald);">0đ</div>
+          </div>
+        </div>
+
+        <button class="cta-primary" id="btnOpenAddExpense">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          Ghi chi tiêu (< 5 giây)
+        </button>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Chi tiêu hôm nay</div>
+            <span class="mono" style="font-size: 12px; color: var(--text-muted);" id="todayTxCount">0 khoản</span>
+          </div>
+          <div class="tx-list" id="todayTxList"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: HŨ 48H & HEATMAP ==================== -->
+      <section class="tab-panel" id="tab-freeze">
+        <div class="saved-banner">
+          <div>
+            <div class="saved-banner-label">TỔNG TIỀN ĐÃ CỨU ĐƯỢC</div>
+            <div class="saved-banner-amount" id="totalSavedBanner">0đ</div>
+            <div class="saved-banner-sub" id="totalSavedMeals">≈ 0 hộp cơm được bảo toàn</div>
+          </div>
+          <div style="font-size: 32px;">🛡️</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Đóng băng cơn mua sắm</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="freezeName">Món đang nổi hứng muốn mua</label>
+            <input type="text" id="freezeName" class="input-field" placeholder="VD: Lót chuột mới, Nạp game, Trà sữa..." />
+          </div>
+          <div class="input-row form-group">
+            <div>
+              <label class="form-label" for="freezePrice">Giá tiền (VNĐ)</label>
+              <input type="number" id="freezePrice" class="input-field mono" placeholder="150000" min="1000" step="1000" />
+            </div>
+            <div>
+              <label class="form-label">Thời gian hạ nhiệt</label>
+              <div class="seg-control">
+                <button type="button" class="seg-btn" data-hours="24" id="btnCool24">24 giờ</button>
+                <button type="button" class="seg-btn active" data-hours="48" id="btnCool48">48 giờ</button>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn-secondary" id="btnAddFreeze">❄️ Bỏ vào Hũ Hạ nhiệt</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Đang chờ hạ nhiệt</div>
+            <span class="mono" style="font-size: 12px; color: var(--cyan);" id="activeFreezeCount">0 món</span>
+          </div>
+          <div id="freezeList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Lịch nhiệt kỷ luật (35 ngày)</div>
+            <span class="mono" style="font-size: 12px; color: var(--emerald);" id="heatmapStreakText">Chuỗi: 0 ngày</span>
+          </div>
+          <div class="heatmap-tooltip" id="heatmapTooltip">
+            <span>Chạm vào từng ô để xem chi tiết ngày</span>
+          </div>
+          <div class="heatmap-grid" id="heatmapGrid"></div>
+          <div class="heatmap-legend">
+            <span class="legend-item"><span class="legend-dot" style="background: var(--emerald);"></span>Kỷ luật (0đ Want)</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--amber);"></span>Có chi Want</span>
+            <span class="legend-item"><span class="legend-dot" style="background: var(--rose);"></span>Vượt hạn mức</span>
+            <span class="legend-item"><span class="legend-dot" style="background: #1e293b;"></span>Chưa ghi</span>
+          </div>
+          <button type="button" class="btn-nospend" id="btnMarkNoSpend">
+            ✅ Đánh dấu hôm nay không tiêu (No-Spend Day)
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: SOI LỖ HỔNG ==================== -->
+      <section class="tab-panel" id="tab-analytics">
+        <div class="card">
+          <div class="seg-control" style="margin-bottom: 14px;">
+            <button type="button" class="seg-btn active" data-range="week" id="btnRangeWeek">Tuần này (7 ngày)</button>
+            <button type="button" class="seg-btn" data-range="month" id="btnRangeMonth">Tháng này</button>
+          </div>
+
+          <div class="card-title" style="margin-bottom: 6px;">Tỷ lệ Thiết yếu (Need) vs. Cảm hứng (Want)</div>
+          <div class="stacked-bar">
+            <div class="bar-need" id="barNeed" style="width: 50%;"></div>
+            <div class="bar-want" id="barWant" style="width: 50%;"></div>
+          </div>
+          <div class="ratio-legend">
+            <span style="color: var(--emerald);">Need: <strong class="mono" id="needSummary">0đ (0%)</strong></span>
+            <span style="color: var(--amber);">Want: <strong class="mono" id="wantSummary">0đ (0%)</strong></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Quy đổi thực tế (Khoản Want)</div>
+          <div class="reality-grid">
+            <div class="reality-box">
+              <div class="reality-num" id="wantMeals">0</div>
+              <div class="reality-desc">Hộp cơm (<span id="mealUnitLabel">35k</span>/hộp)</div>
+            </div>
+            <div class="reality-box">
+              <div class="reality-num" id="wantPomodoros">0</div>
+              <div class="reality-desc">Phiên Pomodoro (25p)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom: 12px;">Kẻ hút máu lớn nhất</div>
+          <div class="insight-box" id="insightBox">
+            Chưa có dữ liệu chi tiêu trong khoảng thời gian này.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom: 12px;">Phân bổ theo danh mục</div>
+          <div id="categoryBreakdown"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="bottom-nav" aria-label="Điều hướng chính">
+      <button class="nav-btn active" data-tab="today">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"></rect>
+          <rect x="14" y="3" width="7" height="7"></rect>
+          <rect x="14" y="14" width="7" height="7"></rect>
+          <rect x="3" y="14" width="7" height="7"></rect>
+        </svg>
+        <span>Hôm nay</span>
+      </button>
+      <button class="nav-btn" data-tab="freeze">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+        <span>Hũ 48h</span>
+      </button>
+      <button class="nav-btn" data-tab="analytics">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <span>Soi lỗ hổng</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: GHI CHI TIÊU NHANH ==================== -->
+  <div class="modal-backdrop" id="modalExpense">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Ghi chi tiêu nhanh</div>
+        <button class="icon-btn" data-close="modalExpense" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="expAmount">Số tiền (VNĐ)</label>
+        <div class="amount-input-wrap">
+          <input type="number" id="expAmount" class="input-field amount-big" placeholder="0" min="0" step="1000" />
+          <button type="button" class="icon-btn" id="btnClearAmount" title="Xóa số tiền" style="width: 48px; height: 48px;">C</button>
+        </div>
+        <div class="meal-preview" id="mealPreview"></div>
+        <div class="chip-grid">
+          <button type="button" class="chip-btn" data-add="15000">+15k</button>
+          <button type="button" class="chip-btn" data-add="20000">+20k</button>
+          <button type="button" class="chip-btn" data-add="35000">+35k</button>
+          <button type="button" class="chip-btn" data-add="50000">+50k</button>
+          <button type="button" class="chip-btn" data-add="100000">+100k</button>
+          <button type="button" class="chip-btn" data-add="200000">+200k</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Danh mục</label>
+        <div class="cat-grid" id="expCatGrid"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Phân loại tâm lý</label>
+        <div class="type-toggle">
+          <button type="button" class="type-btn active-need" id="btnTypeNeed">Thiết yếu (Need)</button>
+          <button type="button" class="type-btn" id="btnTypeWant">Phung phí (Want)</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="expNote">Ghi chú ngắn (tùy chọn)</label>
+        <input type="text" id="expNote" class="input-field" placeholder="VD: Cơm sườn, Cà phê đen đá..." />
+      </div>
+
+      <button type="button" class="cta-primary" id="btnSaveExpense" style="margin-bottom: 0;">Lưu khoản chi</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CẤU HÌNH NGÂN SÁCH ==================== -->
+  <div class="modal-backdrop" id="modalSettings">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Cấu hình ngân sách tháng</div>
+        <button class="icon-btn" data-close="modalSettings" aria-label="Đóng">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cfgBudget">Tổng ngân sách tháng (VNĐ)</label>
+        <input type="number" id="cfgBudget" class="input-field mono" step="50000" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cfgFixed">Chi phí cố định (nhà, điện nước, gửi xe...)</label>
+        <input type="number" id="cfgFixed" class="input-field mono" step="50000" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cfgSaving">Mục tiêu để dành tháng này</label>
+        <input type="number" id="cfgSaving" class="input-field mono" step="50000" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="cfgMeal">Đơn giá 1 hộp cơm quy đổi (VNĐ)</label>
+        <input type="number" id="cfgMeal" class="input-field mono" step="5000" />
+      </div>
+      <button type="button" class="cta-primary" id="btnSaveSettings" style="margin-bottom: 0;">Lưu cấu hình</button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SAO LƯU & KHÔI PHỤC ==================== -->
+  <div class="modal-backdrop" id="modalBackup">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title">Sao lưu & Dữ liệu (JSON)</div>
+        <button class="icon-btn" data-close="modalBackup" aria-label="Đóng">✕</button>
+      </div>
+      <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">
+        Dữ liệu của bạn được lưu trực tiếp trên trình duyệt (localStorage). Bạn có thể xuất file JSON để sao lưu hoặc chuyển sang máy khác.
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="btn-secondary" id="btnExportJson">⬇️ Xuất file JSON sao lưu</button>
+        <button type="button" class="btn-secondary" id="btnImportJsonTrigger">⬆️ Nhập file JSON khôi phục</button>
+        <input type="file" id="importFileInput" accept="application/json" style="display: none;" />
+        <hr style="border: none; border-top: 1px solid var(--border); margin: 6px 0;" />
+        <button type="button" class="btn-buy" id="btnResetAsk" style="padding: 11px;">🗑️ Xóa toàn bộ dữ liệu</button>
+        <div id="resetConfirmBox" style="display: none; background: var(--rose-dim); border: 1px solid var(--rose); border-radius: 10px; padding: 12px;">
+          <p style="font-size: 12px; margin-bottom: 8px;">Bạn chắc chắn muốn xóa toàn bộ giao dịch, hũ 48h và đặt lại cấu hình mặc định?</p>
+          <div class="seg-control">
+            <button type="button" class="seg-btn" id="btnResetCancel">Hủy</button>
+            <button type="button" class="btn-buy" id="btnResetConfirm">Xác nhận xóa</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================
+       SPENDGUARD TERMINAL — CORE LOGIC & STATE
+    ========================================================= */
+    const STORAGE_KEY = "spendguard_terminal_v1";
+
+    const CATEGORIES = [
+      { id: "food_main", label: "Ăn uống chính", icon: "🍚", defaultType: "need" },
+      { id: "cafe_snack", label: "Cà phê & Ăn vặt", icon: "☕", defaultType: "want" },
+      { id: "shopping", label: "Mua sắm online", icon: "🛒", defaultType: "want" },
+      { id: "game_fun", label: "Game & Giải trí", icon: "🎮", defaultType: "want" },
+      { id: "transport", label: "Đi lại & Cố định", icon: "🛵", defaultType: "need" },
+      { id: "study_self", label: "Học tập & Cá nhân", icon: "📚", defaultType: "need" }
+    ];
+
+    const DEFAULT_STATE = {
+      config: {
+        monthlyBudget: 3000000,
+        fixedCosts: 1200000,
+        savingGoal: 300000,
+        mealUnitPrice: 35000
+      },
+      transactions: [],
+      freezeJar: [],
+      noSpendDays: [],
+      totalSavedByResisting: 0
+    };
+
+    let state = loadState();
+    let selectedCategory = "food_main";
+    let selectedType = "need";
+    let selectedCooldownHours = 48;
+    let analyticsRange = "week";
+    let lastDeletedTx = null;
+
+    /* -------------------- UTILITIES -------------------- */
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          config: { ...DEFAULT_STATE.config, ...(parsed.config || {}) },
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+          freezeJar: Array.isArray(parsed.freezeJar) ? parsed.freezeJar : [],
+          noSpendDays: Array.isArray(parsed.noSpendDays) ? parsed.noSpendDays : [],
+          totalSavedByResisting: Number(parsed.totalSavedByResisting) || 0
+        };
+      } catch (err) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function formatVND(amount) {
+      const sign = amount < 0 ? "-" : "";
+      const abs = Math.abs(Math.round(amount));
+      return sign + abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "đ";
+    }
+
+    function getLocalDateKey(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function getCategoryMeta(catId) {
+      return CATEGORIES.find(c => c.id === catId) || CATEGORIES[0];
+    }
+
+    function showToast(message, undoCallback = null) {
+      const wrap = document.getElementById("toastWrap");
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.innerHTML = `<span>${message}</span>`;
+      if (undoCallback) {
+        const btn = document.createElement("button");
+        btn.className = "toast-undo";
+        btn.textContent = "Hoàn tác";
+        btn.onclick = () => {
+          undoCallback();
+          el.remove();
+        };
+        el.appendChild(btn);
+      }
+      wrap.appendChild(el);
+      setTimeout(() => {
+        if (el.parentNode) el.remove();
+      }, 4200);
+    }
+
+    function triggerConfetti() {
+      const colors = ["#10b981", "#06b6d4", "#f59e0b", "#e6edf3"];
+      for (let i = 0; i < 28; i++) {
+        const piece = document.createElement("div");
+        piece.className = "confetti-piece";
+        piece.style.background = colors[i % colors.length];
+        piece.style.left = (20 + Math.random() * 60) + "vw";
+        piece.style.top = "35vh";
+        document.body.appendChild(piece);
+
+        const angle = (Math.random() * Math.PI * 2);
+        const velocity = 60 + Math.random() * 140;
+        const dx = Math.cos(angle) * velocity;
+        const dy = Math.sin(angle) * velocity - 80;
+
+        piece.animate([
+          { transform: "translate(0, 0) rotate(0deg)", opacity: 1 },
+          { transform: `translate(${dx}px, ${dy + 220}px) rotate(${Math.random() * 540}deg)`, opacity: 0 }
+        ], {
+          duration: 800 + Math.random() * 500,
+          easing: "cubic-bezier(0.2, 0.8, 0.3, 1)"
+        }).onfinish = () => piece.remove();
+      }
+    }
+
+    /* -------------------- BUDGET CALCULATIONS -------------------- */
+    function computeDailyStats() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      const todayKey = getLocalDateKey(now);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const currentDay = now.getDate();
+      const remainingDays = Math.max(1, daysInMonth - currentDay + 1);
+
+      const { monthlyBudget, fixedCosts, savingGoal } = state.config;
+      const monthlyPool = Math.max(0, monthlyBudget - fixedCosts - savingGoal);
+      const baseDailyLimit = Math.round(monthlyPool / daysInMonth);
+
+      let spentBeforeToday = 0;
+      let spentToday = 0;
+
+      state.transactions.forEach(tx => {
+        const d = new Date(tx.timestamp);
+        if (d.getFullYear() === year && d.getMonth() === month) {
+          const key = getLocalDateKey(d);
+          if (key < todayKey) spentBeforeToday += tx.amount;
+          else if (key === todayKey) spentToday += tx.amount;
+        }
+      });
+
+      const dynamicTodayLimit = Math.round((monthlyPool - spentBeforeToday) / remainingDays);
+      const remainingToday = dynamicTodayLimit - spentToday;
+
+      return {
+        todayKey,
+        baseDailyLimit,
+        dynamicTodayLimit,
+        spentToday,
+        remainingToday
+      };
+    }
+
+    /* -------------------- RENDER: TAB 1 (HÔM NAY) -------------------- */
+    function renderToday() {
+      const stats = computeDailyStats();
+      const now = new Date();
+      document.getElementById("todayDateLabel").textContent =
+        `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
+
+      const remEl = document.getElementById("remainingTodayDisplay");
+      const barEl = document.getElementById("todayProgressBar");
+      const heroCard = document.getElementById("heroCard");
+
+      remEl.textContent = formatVND(stats.remainingToday);
+      document.getElementById("dynamicLimitDisplay").textContent = formatVND(stats.dynamicTodayLimit);
+      document.getElementById("baseLimitDisplay").textContent = formatVND(stats.baseDailyLimit);
+      document.getElementById("spentTodayDisplay").textContent = formatVND(stats.spentToday);
+      document.getElementById("miniSavedDisplay").textContent = formatVND(state.totalSavedByResisting);
+
+      const pct = stats.dynamicTodayLimit > 0
+        ? Math.min(100, Math.max(0, (stats.spentToday / stats.dynamicTodayLimit) * 100))
+        : (stats.spentToday > 0 ? 100 : 0);
+
+      barEl.style.width = pct + "%";
+      remEl.classList.remove("safe", "warn", "danger");
+
+      if (stats.remainingToday < 0 || pct > 100) {
+        remEl.classList.add("danger");
+        barEl.style.backgroundColor = "var(--rose)";
+        heroCard.style.setProperty("--hero-accent", "var(--rose)");
+      } else if (pct >= 75) {
+        remEl.classList.add("warn");
+        barEl.style.backgroundColor = "var(--amber)";
+        heroCard.style.setProperty("--hero-accent", "var(--amber)");
+      } else {
+        remEl.classList.add("safe");
+        barEl.style.backgroundColor = "var(--emerald)";
+        heroCard.style.setProperty("--hero-accent", "var(--emerald)");
+      }
+
+      // Today's transactions
+      const todayTxs = state.transactions
+        .filter(tx => getLocalDateKey(new Date(tx.timestamp)) === stats.todayKey)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      document.getElementById("todayTxCount").textContent = `${todayTxs.length} khoản`;
+      const listEl = document.getElementById("todayTxList");
+
+      if (todayTxs.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">Hôm nay chưa có khoản chi nào. Giữ vững phong độ nhé!</div>`;
+        return;
+      }
+
+      listEl.innerHTML = todayTxs.map(tx => {
+        const cat = getCategoryMeta(tx.category);
+        const timeStr = new Date(tx.timestamp).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+        const badgeClass = tx.type === "need" ? "badge-need" : "badge-want";
+        const badgeText = tx.type === "need" ? "Need" : "Want";
+        return `
+          <div class="tx-item">
+            <div class="tx-left">
+              <div class="tx-icon">${cat.icon}</div>
+              <div class="tx-info">
+                <div class="tx-title">${escapeHtml(tx.note || cat.label)}</div>
+                <div class="tx-sub">
+                  <span class="badge ${badgeClass}">${badgeText}</span>
+                  <span>${cat.label}</span>
+                  <span>• ${timeStr}</span>
+                </div>
+              </div>
+            </div>
+            <div class="tx-right">
+              <span class="tx-amount">${formatVND(tx.amount)}</span>
+              <button class="btn-del" data-del-tx="${tx.id}" title="Xóa khoản chi" aria-label="Xóa">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /* -------------------- RENDER: TAB 2 (HŨ 48H & HEATMAP) -------------------- */
+    function renderFreezeAndHeatmap() {
+      const mealPrice = Math.max(1000, state.config.mealUnitPrice || 35000);
+      const savedMeals = (state.totalSavedByResisting / mealPrice).toFixed(1);
+      document.getElementById("totalSavedBanner").textContent = formatVND(state.totalSavedByResisting);
+      document.getElementById("totalSavedMeals").textContent = `≈ ${savedMeals} hộp cơm đã được bảo toàn`;
+
+      const activeItems = state.freezeJar.filter(item => item.status === "waiting");
+      document.getElementById("activeFreezeCount").textContent = `${activeItems.length} món`;
+      const freezeList = document.getElementById("freezeList");
+
+      if (activeItems.length === 0) {
+        freezeList.innerHTML = `<div class="empty-state">Hũ đang trống. Bất cứ khi nào nổi hứng muốn mua đồ, hãy nhốt nó vào đây 48h trước đã!</div>`;
+      } else {
+        freezeList.innerHTML = activeItems.map(item => {
+          return `
+            <div class="freeze-item" data-freeze-id="${item.id}">
+              <div class="freeze-top">
+                <div class="freeze-name">${escapeHtml(item.itemName)}</div>
+                <div class="freeze-price">${formatVND(item.price)}</div>
+              </div>
+              <div class="freeze-timer-row">
+                <span>Thời gian hạ nhiệt còn lại</span>
+                <span class="freeze-countdown" data-countdown="${item.id}">--:--:--</span>
+              </div>
+              <div class="progress-track" style="height: 6px; margin-bottom: 0;">
+                <div class="progress-fill" data-freeze-bar="${item.id}" style="width: 0%; background: var(--cyan);"></div>
+              </div>
+              <div class="freeze-actions">
+                <button type="button" class="btn-resist" data-resist="${item.id}">🛡️ Né thành công</button>
+                <button type="button" class="btn-buy" data-buy="${item.id}">Vẫn mua</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+        updateFreezeCountdowns();
+      }
+
+      renderHeatmap();
+    }
+
+    function updateFreezeCountdowns() {
+      const now = Date.now();
+      state.freezeJar.forEach(item => {
+        if (item.status !== "waiting") return;
+        const el = document.querySelector(`[data-countdown="${item.id}"]`);
+        const bar = document.querySelector(`[data-freeze-bar="${item.id}"]`);
+        if (!el || !bar) return;
+
+        const unlockMs = new Date(item.unlockAt).getTime();
+        const createdMs = new Date(item.createdAt || unlockMs - 48 * 3600 * 1000).getTime();
+        const totalDuration = Math.max(1, unlockMs - createdMs);
+        const remaining = unlockMs - now;
+
+        if (remaining <= 0) {
+          el.textContent = "Đã hết thời gian chờ!";
+          el.classList.add("unlocked");
+          bar.style.width = "100%";
+          bar.style.background = "var(--emerald)";
+        } else {
+          const hrs = Math.floor(remaining / 3600000);
+          const mins = Math.floor((remaining % 3600000) / 60000);
+          const secs = Math.floor((remaining % 60000) / 1000);
+          el.textContent = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+          const elapsedPct = Math.min(100, Math.max(0, ((totalDuration - remaining) / totalDuration) * 100));
+          bar.style.width = elapsedPct + "%";
+        }
+      });
+    }
+
+    function renderHeatmap() {
+      const grid = document.getElementById("heatmapGrid");
+      const stats = computeDailyStats();
+      const baseLimit = stats.baseDailyLimit;
+      const todayKey = stats.todayKey;
+
+      // Aggregate transactions by date
+      const byDate = {};
+      state.transactions.forEach(tx => {
+        const key = getLocalDateKey(new Date(tx.timestamp));
+        if (!byDate[key]) byDate[key] = { total: 0, want: 0, count: 0 };
+        byDate[key].total += tx.amount;
+        if (tx.type === "want") byDate[key].want += tx.amount;
+        byDate[key].count += 1;
+      });
+
+      const days = [];
+      const today = new Date();
+      for (let i = 34; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const key = getLocalDateKey(d);
+        const data = byDate[key];
+        const isNoSpend = state.noSpendDays.includes(key);
+
+        let status = "none";
+        let statusLabel = "Chưa ghi nhận";
+
+        if (data && data.count > 0) {
+          if (data.total > baseLimit) {
+            status = "red";
+            statusLabel = "Vượt hạn mức ngày";
+          } else if (data.want > 0) {
+            status = "amber";
+            statusLabel = "Trong hạn mức (có chi Want)";
+          } else {
+            status = "green";
+            statusLabel = "Kỷ luật xanh (0đ Want)";
+          }
+        } else if (isNoSpend) {
+          status = "green";
+          statusLabel = "Ngày không tiêu (No-Spend)";
+        }
+
+        days.push({
+          key,
+          dayNum: d.getDate(),
+          total: data ? data.total : 0,
+          status,
+          statusLabel,
+          isToday: key === todayKey
+        });
+      }
+
+      // Compute current green streak ending today (or yesterday if today not logged yet)
+      let streak = 0;
+      for (let i = days.length - 1; i >= 0; i--) {
+        if (days[i].status === "green") {
+          streak++;
+        } else if (i === days.length - 1 && days[i].status === "none") {
+          continue;
+        } else {
+          break;
+        }
+      }
+
+      document.getElementById("headerStreak").innerHTML = `🔥 <span>${streak}</span>d`;
+      document.getElementById("heatmapStreakText").textContent = `Chuỗi xanh: ${streak} ngày`;
+
+      const noSpendBtn = document.getElementById("btnMarkNoSpend");
+      const todayHasTx = Boolean(byDate[todayKey] && byDate[todayKey].count > 0);
+      if (state.noSpendDays.includes(todayKey)) {
+        noSpendBtn.textContent = "✅ Hôm nay đã chốt No-Spend Day";
+      } else if (todayHasTx) {
+        noSpendBtn.textContent = "ℹ️ Hôm nay đã có giao dịch (tự động chấm điểm)";
+      } else {
+        noSpendBtn.textContent = "✅ Đánh dấu hôm nay không tiêu (No-Spend Day)";
+      }
+
+      grid.innerHTML = days.map(d => {
+        const cls = [
+          "heat-cell",
+          d.status !== "none" ? `status-${d.status}` : "",
+          d.isToday ? "today" : ""
+        ].join(" ");
+        return `<div class="${cls}" data-heat-date="${d.key}" data-heat-total="${d.total}" data-heat-label="${d.statusLabel}">${d.dayNum}</div>`;
+      }).join("");
+    }
+
+    /* -------------------- RENDER: TAB 3 (SOI LỖ HỔNG) -------------------- */
+    function renderAnalytics() {
+      const now = new Date();
+      const filtered = state.transactions.filter(tx => {
+        const d = new Date(tx.timestamp);
+        if (analyticsRange === "week") {
+          const diffDays = (now - d) / (1000 * 3600 * 24);
+          return diffDays >= 0 && diffDays <= 7;
+        }
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      });
+
+      let needTotal = 0;
+      let wantTotal = 0;
+      const catTotals = {};
+      const wantCatTotals = {};
+
+      filtered.forEach(tx => {
+        if (tx.type === "need") needTotal += tx.amount;
+        else {
+          wantTotal += tx.amount;
+          wantCatTotals[tx.category] = (wantCatTotals[tx.category] || 0) + tx.amount;
+        }
+        catTotals[tx.category] = (catTotals[tx.category] || 0) + tx.amount;
+      });
+
+      const grandTotal = needTotal + wantTotal;
+      const needPct = grandTotal > 0 ? Math.round((needTotal / grandTotal) * 100) : 0;
+      const wantPct = grandTotal > 0 ? 100 - needPct : 0;
+
+      document.getElementById("barNeed").style.width = (grandTotal > 0 ? needPct : 50) + "%";
+      document.getElementById("barWant").style.width = (grandTotal > 0 ? wantPct : 50) + "%";
+      document.getElementById("needSummary").textContent = `${formatVND(needTotal)} (${needPct}%)`;
+      document.getElementById("wantSummary").textContent = `${formatVND(wantTotal)} (${wantPct}%)`;
+
+      const mealPrice = Math.max(1000, state.config.mealUnitPrice || 35000);
+      const meals = (wantTotal / mealPrice).toFixed(1);
+      const pomos = Math.round((wantTotal / mealPrice) * 2);
+
+      document.getElementById("mealUnitLabel").textContent = Math.round(mealPrice / 1000) + "k";
+      document.getElementById("wantMeals").textContent = meals;
+      document.getElementById("wantPomodoros").textContent = pomos;
+
+      // Insight box
+      const insightEl = document.getElementById("insightBox");
+      const topWantEntry = Object.entries(wantCatTotals).sort((a, b) => b[1] - a[1])[0];
+      const smallRecurring = filtered.filter(tx => tx.type === "want" && tx.amount <= 50000);
+
+      if (!topWantEntry) {
+        insightEl.innerHTML = `<span style="color: var(--emerald); font-weight: 700;">Tuyệt vời!</span> Không phát hiện khoản chi cảm hứng (Want) nào trong khoảng thời gian này.`;
+      } else {
+        const topCat = getCategoryMeta(topWantEntry[0]);
+        const smallSum = smallRecurring.reduce((s, t) => s + t.amount, 0);
+        insightEl.innerHTML = `
+          Lỗ hổng lớn nhất đang là <strong>${topCat.icon} ${topCat.label}</strong> với <strong>${formatVND(topWantEntry[1])}</strong>.
+          ${smallRecurring.length >= 2 ? `<br><span style="color: var(--text-secondary); font-size: 12px;">Chú ý: Có ${smallRecurring.length} khoản nhỏ (≤50k) cộng dồn thành ${formatVND(smallSum)}.</span>` : ""}
+        `;
+      }
+
+      // Category breakdown
+      const breakdownEl = document.getElementById("categoryBreakdown");
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+      if (sortedCats.length === 0) {
+        breakdownEl.innerHTML = `<div class="empty-state">Chưa có giao dịch để thống kê.</div>`;
+        return;
+      }
+
+      breakdownEl.innerHTML = sortedCats.map(([catId, amount]) => {
+        const cat = getCategoryMeta(catId);
+        const pct = Math.round((amount / grandTotal) * 100);
+        const color = cat.defaultType === "need" ? "var(--emerald)" : "var(--amber)";
+        return `
+          <div class="cat-bar-item">
+            <div class="cat-bar-top">
+              <span>${cat.icon} ${cat.label}</span>
+              <span class="mono"><strong>${formatVND(amount)}</strong> (${pct}%)</span>
+            </div>
+            <div class="progress-track" style="height: 7px; margin-bottom: 0;">
+              <div class="progress-fill" style="width: ${pct}%; background: ${color};"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderToday();
+      renderFreezeAndHeatmap();
+      renderAnalytics();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /* -------------------- MODALS & INTERACTIONS -------------------- */
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function renderCategoryButtons() {
+      const grid = document.getElementById("expCatGrid");
+      grid.innerHTML = CATEGORIES.map(cat => `
+        <button type="button" class="cat-btn ${cat.id === selectedCategory ? "active" : ""}" data-cat="${cat.id}">
+          <span>${cat.icon}</span>
+          <span>${cat.label}</span>
+        </button>
+      `).join("");
+    }
+
+    function syncTypeButtons() {
+      const btnNeed = document.getElementById("btnTypeNeed");
+      const btnWant = document.getElementById("btnTypeWant");
+      btnNeed.className = "type-btn" + (selectedType === "need" ? " active-need" : "");
+      btnWant.className = "type-btn" + (selectedType === "want" ? " active-want" : "");
+    }
+
+    function updateMealPreview() {
+      const val = Number(document.getElementById("expAmount").value) || 0;
+      const preview = document.getElementById("mealPreview");
+      if (val <= 0) {
+        preview.textContent = "";
+        return;
+      }
+      const meals = (val / Math.max(1000, state.config.mealUnitPrice || 35000)).toFixed(1);
+      preview.textContent = `≈ ${meals} hộp cơm`;
+    }
+
+    /* -------------------- EVENT LISTENERS -------------------- */
+    // Bottom Navigation
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${target}`).classList.add("active");
+        renderAll();
+      });
+    });
+
+    // Close modals
+    document.querySelectorAll("[data-close]").forEach(btn => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll(".modal-backdrop").forEach(bg => {
+      bg.addEventListener("click", e => {
+        if (e.target === bg) bg.classList.remove("open");
+      });
+    });
+
+    // Open Add Expense Modal
+    document.getElementById("btnOpenAddExpense").addEventListener("click", () => {
+      document.getElementById("expAmount").value = "";
+      document.getElementById("expNote").value = "";
+      selectedCategory = "food_main";
+      selectedType = "need";
+      renderCategoryButtons();
+      syncTypeButtons();
+      updateMealPreview();
+      openModal("modalExpense");
+      setTimeout(() => document.getElementById("expAmount").focus(), 120);
+    });
+
+    // Amount quick chips & input
+    document.getElementById("expAmount").addEventListener("input", updateMealPreview);
+    document.getElementById("btnClearAmount").addEventListener("click", () => {
+      document.getElementById("expAmount").value = "";
+      updateMealPreview();
+    });
+    document.querySelectorAll(".chip-btn").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const input = document.getElementById("expAmount");
+        const cur = Number(input.value) || 0;
+        input.value = cur + Number(chip.dataset.add);
+        updateMealPreview();
+      });
+    });
+
+    // Category click
+    document.getElementById("expCatGrid").addEventListener("click", e => {
+      const btn = e.target.closest(".cat-btn");
+      if (!btn) return;
+      selectedCategory = btn.dataset.cat;
+      const meta = getCategoryMeta(selectedCategory);
+      selectedType = meta.defaultType;
+      renderCategoryButtons();
+      syncTypeButtons();
+    });
+
+    document.getElementById("btnTypeNeed").addEventListener("click", () => {
+      selectedType = "need";
+      syncTypeButtons();
+    });
+    document.getElementById("btnTypeWant").addEventListener("click", () => {
+      selectedType = "want";
+      syncTypeButtons();
+    });
+
+    // Save Expense
+    document.getElementById("btnSaveExpense").addEventListener("click", () => {
+      const amount = Number(document.getElementById("expAmount").value);
+      if (!amount || amount <= 0) {
+        showToast("Vui lòng nhập số tiền hợp lệ.");
+        return;
+      }
+      const note = document.getElementById("expNote").value.trim();
+      const tx = {
+        id: "tx_" + Date.now(),
+        amount,
+        category: selectedCategory,
+        type: selectedType,
+        note,
+        timestamp: new Date().toISOString()
+      };
+      state.transactions.push(tx);
+      // Remove today from noSpendDays if user spent money
+      const todayKey = getLocalDateKey();
+      state.noSpendDays = state.noSpendDays.filter(d => d !== todayKey);
+
+      saveState();
+      closeModal("modalExpense");
+      renderAll();
+      showToast(`Đã ghi ${formatVND(amount)} (${selectedType === "need" ? "Need" : "Want"}).`);
+    });
+
+    // Delete transaction with Undo
+    document.getElementById("todayTxList").addEventListener("click", e => {
+      const btn = e.target.closest("[data-del-tx]");
+      if (!btn) return;
+      const id = btn.dataset.delTx;
+      const idx = state.transactions.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      lastDeletedTx = state.transactions[idx];
+      state.transactions.splice(idx, 1);
+      saveState();
+      renderAll();
+      showToast(`Đã xóa khoản ${formatVND(lastDeletedTx.amount)}.`, () => {
+        if (lastDeletedTx) {
+          state.transactions.push(lastDeletedTx);
+          lastDeletedTx = null;
+          saveState();
+          renderAll();
+        }
+      });
+    });
+
+    // Freeze Jar cooldown toggle
+    document.getElementById("btnCool24").addEventListener("click", () => {
+      selectedCooldownHours = 24;
+      document.getElementById("btnCool24").classList.add("active");
+      document.getElementById("btnCool48").classList.remove("active");
+    });
+    document.getElementById("btnCool48").addEventListener("click", () => {
+      selectedCooldownHours = 48;
+      document.getElementById("btnCool48").classList.add("active");
+      document.getElementById("btnCool24").classList.remove("active");
+    });
+
+    // Add to Freeze Jar
+    document.getElementById("btnAddFreeze").addEventListener("click", () => {
+      const name = document.getElementById("freezeName").value.trim();
+      const price = Number(document.getElementById("freezePrice").value);
+      if (!name || !price || price <= 0) {
+        showToast("Nhập tên món và giá tiền để đóng băng nhé.");
+        return;
+      }
+      const now = Date.now();
+      const unlockAt = new Date(now + selectedCooldownHours * 3600 * 1000).toISOString();
+      state.freezeJar.unshift({
+        id: "frz_" + now,
+        itemName: name,
+        price,
+        createdAt: new Date(now).toISOString(),
+        unlockAt,
+        status: "waiting"
+      });
+      document.getElementById("freezeName").value = "";
+      document.getElementById("freezePrice").value = "";
+      saveState();
+      renderAll();
+      showToast(`❄️ Đã nhốt "${name}" vào hũ ${selectedCooldownHours}h!`);
+    });
+
+    // Freeze Jar Actions (Resist / Buy)
+    document.getElementById("freezeList").addEventListener("click", e => {
+      const resistBtn = e.target.closest("[data-resist]");
+      const buyBtn = e.target.closest("[data-buy]");
+
+      if (resistBtn) {
+        const item = state.freezeJar.find(i => i.id === resistBtn.dataset.resist);
+        if (!item) return;
+        item.status = "resisted";
+        state.totalSavedByResisting += item.price;
+        saveState();
+        renderAll();
+        triggerConfetti();
+        showToast(`🎉 Đỉnh quá! Bạn vừa cứu được ${formatVND(item.price)}!`);
+      } else if (buyBtn) {
+        const item = state.freezeJar.find(i => i.id === buyBtn.dataset.buy);
+        if (!item) return;
+        item.status = "bought";
+        state.transactions.push({
+          id: "tx_" + Date.now(),
+          amount: item.price,
+          category: "shopping",
+          type: "want",
+          note: item.itemName,
+          timestamp: new Date().toISOString()
+        });
+        saveState();
+        renderAll();
+        showToast(`Đã chuyển "${item.itemName}" vào chi tiêu Want hôm nay.`);
+      }
+    });
+
+    // Heatmap tooltip & No-Spend Day
+    document.getElementById("heatmapGrid").addEventListener("click", e => {
+      const cell = e.target.closest(".heat-cell");
+      if (!cell) return;
+      const dateStr = cell.dataset.heatDate.split("-").reverse().join("/");
+      const total = Number(cell.dataset.heatTotal);
+      const label = cell.dataset.heatLabel;
+      document.getElementById("heatmapTooltip").innerHTML = `
+        <span><strong>${dateStr}</strong> • ${label}</span>
+        <span class="mono" style="color: var(--text-primary);">${formatVND(total)}</span>
+      `;
+    });
+
+    document.getElementById("btnMarkNoSpend").addEventListener("click", () => {
+      const todayKey = getLocalDateKey();
+      const hasTx = state.transactions.some(tx => getLocalDateKey(new Date(tx.timestamp)) === todayKey);
+      if (hasTx) {
+        showToast("Hôm nay bạn đã có giao dịch nên không thể đánh dấu No-Spend.");
+        return;
+      }
+      if (!state.noSpendDays.includes(todayKey)) {
+        state.noSpendDays.push(todayKey);
+        saveState();
+        renderAll();
+        triggerConfetti();
+        showToast("🌿 Đã chốt hôm nay là No-Spend Day!");
+      }
+    });
+
+    // Analytics Range Toggle
+    document.getElementById("btnRangeWeek").addEventListener("click", () => {
+      analyticsRange = "week";
+      document.getElementById("btnRangeWeek").classList.add("active");
+      document.getElementById("btnRangeMonth").classList.remove("active");
+      renderAnalytics();
+    });
+    document.getElementById("btnRangeMonth").addEventListener("click", () => {
+      analyticsRange = "month";
+      document.getElementById("btnRangeMonth").classList.add("active");
+      document.getElementById("btnRangeWeek").classList.remove("active");
+      renderAnalytics();
+    });
+
+    // Settings Modal
+    document.getElementById("btnOpenSettings").addEventListener("click", () => {
+      document.getElementById("cfgBudget").value = state.config.monthlyBudget;
+      document.getElementById("cfgFixed").value = state.config.fixedCosts;
+      document.getElementById("cfgSaving").value = state.config.savingGoal;
+      document.getElementById("cfgMeal").value = state.config.mealUnitPrice;
+      openModal("modalSettings");
+    });
+
+    document.getElementById("btnSaveSettings").addEventListener("click", () => {
+      state.config.monthlyBudget = Math.max(0, Number(document.getElementById("cfgBudget").value) || 0);
+      state.config.fixedCosts = Math.max(0, Number(document.getElementById("cfgFixed").value) || 0);
+      state.config.savingGoal = Math.max(0, Number(document.getElementById("cfgSaving").value) || 0);
+      state.config.mealUnitPrice = Math.max(1000, Number(document.getElementById("cfgMeal").value) || 35000);
+      saveState();
+      closeModal("modalSettings");
+      renderAll();
+      showToast("Đã cập nhật cấu hình ngân sách.");
+    });
+
+    // Backup & Reset Modal
+    document.getElementById("btnOpenBackup").addEventListener("click", () => {
+      document.getElementById("resetConfirmBox").style.display = "none";
+      openModal("modalBackup");
+    });
+
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `spendguard-backup-${getLocalDateKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Đã tải xuống file sao lưu JSON.");
+    });
+
+    document.getElementById("btnImportJsonTrigger").addEventListener("click", () => {
+      document.getElementById("importFileInput").click();
+    });
+
+    document.getElementById("importFileInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || typeof parsed !== "object" || !parsed.config) {
+            throw new Error("Invalid format");
+          }
+          state = {
+            config: { ...DEFAULT_STATE.config, ...parsed.config },
+            transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+            freezeJar: Array.isArray(parsed.freezeJar) ? parsed.freezeJar : [],
+            noSpendDays: Array.isArray(parsed.noSpendDays) ? parsed.noSpendDays : [],
+            totalSavedByResisting: Number(parsed.totalSavedByResisting) || 0
+          };
+          saveState();
+          closeModal("modalBackup");
+          renderAll();
+          showToast("Đã khôi phục dữ liệu thành công!");
+        } catch (err) {
+          showToast("File JSON không hợp lệ.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("btnResetAsk").addEventListener("click", () => {
+      document.getElementById("resetConfirmBox").style.display = "block";
+    });
+    document.getElementById("btnResetCancel").addEventListener("click", () => {
+      document.getElementById("resetConfirmBox").style.display = "none";
+    });
+    document.getElementById("btnResetConfirm").addEventListener("click", () => {
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      closeModal("modalBackup");
+      renderAll();
+      showToast("Đã đặt lại toàn bộ dữ liệu.");
+    });
+
+    // Live ticker for Freeze Jar countdowns
+    setInterval(updateFreezeCountdowns, 1000);
+
+    // Initial render
+    renderAll();
+  </script>
+</body>
+</html>
